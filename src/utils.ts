@@ -9,10 +9,48 @@ import {
 
 const FORMAT_NUMERIC_EXPECT = /^(0|0\.\d+|[1-9]\d*(\.\d+)?)$/;
 
+/**
+ * SRI fields that identify something (a person, a company, a document, a
+ * product). They are digit strings by nature and must NEVER be coerced to
+ * numbers: a cedula/RUC compared against a VARCHAR column as a number forces an
+ * implicit cast (full table scan), and the type would otherwise depend on the
+ * value ("0990000000001" stayed a string, "2350600025" became a number).
+ *
+ * Catalog codes (codigo, codigoPorcentaje, formaPago, codigoRetencion, ...) are
+ * intentionally NOT listed: they remain numeric as in previous versions.
+ */
+export const IDENTIFIER_FIELDS: ReadonlySet<string> = new Set([
+  // Buyer / supplier / subject identification
+  'identificacionComprador',
+  'identificacionSujetoRetenido',
+  'identificacionProveedor',
+  'identificacionDestinatario',
+  'rucTransportista',
+  'ruc',
+  // Document numbering and authorization
+  'estab',
+  'ptoEmi',
+  'secuencial',
+  'claveAcceso',
+  'numeroAutorizacion',
+  'numAutDocSustento',
+  'numDocSustento',
+  'numDocModificado',
+  'codDocSustento',
+  'codDocModificado',
+  'codSustento',
+  // Tax-authority registrations
+  'contribuyenteEspecial',
+  'agenteRetencion',
+  // Product codes
+  'codigoPrincipal',
+  'codigoAuxiliar',
+  'codigoInterno',
+  'codigoAdicional',
+]);
+
 
 export const parseNumberInObject = (obj: any) => {
-  // Campos que deben mantenerse como string para evitar problemas de precisión numérica
-  const STRING_FIELDS = ['numAutDocSustento', 'claveAcceso'];
   // Subárboles que se devuelven tal cual vienen en el XML, sin convertir a número.
   // `detallesAdicionales` trae texto libre del emisor (IMEI, series, códigos
   // internos): convertirlo perdía decimales ("166.00" → 166) y volvía el tipo
@@ -30,7 +68,7 @@ export const parseNumberInObject = (obj: any) => {
         const trimmedValue = obj[key].trim();
         if (
           FORMAT_NUMERIC_EXPECT.test(trimmedValue) &&
-          !STRING_FIELDS.includes(key) &&
+          !IDENTIFIER_FIELDS.has(key) &&
           trimmedValue.length <= 15
         ) {
           obj[key] = parseFloat(trimmedValue);
